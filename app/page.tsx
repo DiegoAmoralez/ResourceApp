@@ -57,6 +57,15 @@ export default function HomePage() {
       // Fetch legal entities count
       const entitiesResponse = await fetch('/api/legal-entities')
       const entities = entitiesResponse.ok ? await entitiesResponse.json() : []
+      
+      // Fetch projects count
+      const projectsResponse = await fetch('/api/projects')
+      const projects = projectsResponse.ok ? await projectsResponse.json() : []
+      
+      // Count active projects (all except 'done' and 'cancelled')
+      const activeProjects = projects.filter((project: any) => 
+        project.status && !['done', 'cancelled'].includes(project.status)
+      )
 
       setStats([
         {
@@ -67,9 +76,9 @@ export default function HomePage() {
         },
         {
           name: 'Active Projects',
-          value: '0',
+          value: activeProjects.length.toString(),
           icon: Briefcase,
-          description: 'Projects in progress',
+          description: 'Ongoing projects (planning, active, paused, on-hold)',
         },
         {
           name: 'Legal Entities',

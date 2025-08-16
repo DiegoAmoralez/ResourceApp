@@ -3,6 +3,7 @@
 import { Button } from '@/components/ui/button'
 import { UserRole } from '@/types'
 import { LogOut, User } from 'lucide-react'
+import GlobalSearch from '@/components/search/GlobalSearch'
 
 interface HeaderProps {
   userRole?: UserRole
@@ -30,10 +31,9 @@ export const Header = ({ userRole, userName }: HeaderProps) => {
 
   return (
     <header className="flex h-16 items-center justify-between border-b bg-white px-6 shadow-sm">
-      <div className="flex items-center space-x-4">
-        <h2 className="text-lg font-semibold text-gray-900">
-          Resource Management
-        </h2>
+      {/* Left - Global Search */}
+      <div className="flex-1 max-w-lg">
+        <GlobalSearch />
       </div>
       
       <div className="flex items-center space-x-4">

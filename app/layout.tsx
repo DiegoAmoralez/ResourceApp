@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { Inter } from 'next/font/google'
 import './globals.css'
 import { NotificationProvider } from '@/contexts/NotificationContext'
+import { SettingsProvider } from '@/contexts/SettingsContext'
 
 const inter = Inter({ subsets: ['latin'] })
 
@@ -18,9 +19,11 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body className={inter.className} suppressHydrationWarning>
-        <NotificationProvider>
-          {children}
-        </NotificationProvider>
+        <SettingsProvider>
+          <NotificationProvider>
+            {children}
+          </NotificationProvider>
+        </SettingsProvider>
       </body>
     </html>
   )

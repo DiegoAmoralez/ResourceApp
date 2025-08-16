@@ -57,10 +57,13 @@ const ChangeHistory = ({ auditHistory, loading }: ChangeHistoryProps) => {
       currency: 'Currency',
       office: 'Office',
       legalEntity: 'Legal Entity',
-      role: 'Role',
+      position: 'Position',
       department: 'Department',
       supervisor: 'Supervisor',
-      hiringEmployee: 'Hiring Employee'
+      hiringManager: 'Hiring Manager',
+      hireDate: 'Hire Date',
+      contractDuration: 'Contract Duration',
+      contractEndDate: 'Contract End Date'
     }
     return fieldNames[field] || field
   }
@@ -350,7 +353,7 @@ export const EmployeeDetailModal = ({ employee, onClose, onEdit }: EmployeeDetai
               </div>
 
               {/* Management Information Card */}
-              {(employee.role || employee.department || employee.supervisor || employee.hiringEmployee) && (
+              {(employee.position || employee.department || employee.supervisor || employee.hiringManager || employee.hireDate || employee.contractDuration || employee.contractEndDate) && (
                 <div className="border rounded-lg p-6 bg-gradient-to-r from-slate-50 to-gray-50">
                   <div className="flex items-center mb-4">
                     <div className="p-2 bg-slate-100 rounded-lg mr-3">
@@ -360,13 +363,13 @@ export const EmployeeDetailModal = ({ employee, onClose, onEdit }: EmployeeDetai
                   </div>
                   
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {employee.role && (
+                    {employee.position && (
                       <div className="bg-white rounded-lg p-4 border-l-4 border-blue-500">
                         <div className="flex items-center space-x-3">
                           <UserCheck className="h-4 w-4 text-blue-500" />
                           <div className="flex-1">
-                            <p className="text-sm font-medium text-blue-600">Role</p>
-                            <p className="text-gray-900 font-semibold">{employee.role}</p>
+                            <p className="text-sm font-medium text-blue-600">Position</p>
+                            <p className="text-gray-900 font-semibold">{employee.position}</p>
                           </div>
                         </div>
                       </div>
@@ -396,13 +399,73 @@ export const EmployeeDetailModal = ({ employee, onClose, onEdit }: EmployeeDetai
                       </div>
                     )}
 
-                    {employee.hiringEmployee && (
+                    {employee.hiringManager && (
                       <div className="bg-white rounded-lg p-4 border-l-4 border-slate-400">
                         <div className="flex items-center space-x-3">
                           <UserCheck className="h-4 w-4 text-slate-500" />
                           <div className="flex-1">
-                            <p className="text-sm font-medium text-slate-600">Hiring Employee</p>
-                            <p className="text-gray-900 font-semibold">{getEmployeeName(employee.hiringEmployee)}</p>
+                            <p className="text-sm font-medium text-slate-600">Hiring Manager</p>
+                            <p className="text-gray-900 font-semibold">{getEmployeeName(employee.hiringManager)}</p>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Employment Dates Card */}
+              {(employee.hireDate || employee.contractDuration || employee.contractEndDate) && (
+                <div className="border rounded-lg p-6 bg-gradient-to-r from-emerald-50 to-green-50">
+                  <div className="flex items-center mb-4">
+                    <div className="p-2 bg-emerald-100 rounded-lg mr-3">
+                      <Calendar className="h-5 w-5 text-emerald-600" />
+                    </div>
+                    <h3 className="text-lg font-semibold text-gray-900">Employment Dates & Contract</h3>
+                  </div>
+                  
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {employee.hireDate && (
+                      <div className="bg-white rounded-lg p-4 border-l-4 border-emerald-500">
+                        <div className="flex items-center space-x-3">
+                          <Calendar className="h-4 w-4 text-emerald-500" />
+                          <div className="flex-1">
+                            <p className="text-sm font-medium text-emerald-600">Hire Date</p>
+                            <p className="text-gray-900 font-semibold">
+                              {format(new Date(employee.hireDate), 'MMM d, yyyy')}
+                            </p>
+                            <p className="text-xs text-gray-500">
+                              {formatDistanceToNow(new Date(employee.hireDate), { addSuffix: true })}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {employee.contractDuration && (
+                      <div className="bg-white rounded-lg p-4 border-l-4 border-blue-500">
+                        <div className="flex items-center space-x-3">
+                          <Clock className="h-4 w-4 text-blue-500" />
+                          <div className="flex-1">
+                            <p className="text-sm font-medium text-blue-600">Contract Duration</p>
+                            <p className="text-gray-900 font-semibold">{employee.contractDuration}</p>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {employee.contractEndDate && (
+                      <div className="bg-white rounded-lg p-4 border-l-4 border-orange-500">
+                        <div className="flex items-center space-x-3">
+                          <Calendar className="h-4 w-4 text-orange-500" />
+                          <div className="flex-1">
+                            <p className="text-sm font-medium text-orange-600">Contract End Date</p>
+                            <p className="text-gray-900 font-semibold">
+                              {format(new Date(employee.contractEndDate), 'MMM d, yyyy')}
+                            </p>
+                            <p className="text-xs text-gray-500">
+                              {formatDistanceToNow(new Date(employee.contractEndDate), { addSuffix: true })}
+                            </p>
                           </div>
                         </div>
                       </div>

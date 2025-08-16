@@ -24,6 +24,25 @@ export default function LegalEntitiesPage() {
     fetchLegalEntities()
   }, [])
 
+  // Listen for global search events
+  useEffect(() => {
+    const handleOpenEntityDetail = (event: CustomEvent) => {
+      const { type, id } = event.detail;
+      if (type === 'legalEntity') {
+        const entity = legalEntities.find(ent => ent._id === id);
+        if (entity) {
+          setSelectedEntity(entity);
+          setIsDetailModalOpen(true);
+        }
+      }
+    };
+
+    window.addEventListener('openEntityDetail', handleOpenEntityDetail as EventListener);
+    return () => {
+      window.removeEventListener('openEntityDetail', handleOpenEntityDetail as EventListener);
+    };
+  }, [legalEntities])
+
   const fetchLegalEntities = async () => {
     try {
       setLoading(true)

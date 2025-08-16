@@ -6,9 +6,10 @@ import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Employee, LegalEntity } from '@/types'
-import { X, CheckCircle, AlertCircle, Loader2, UserCheck } from 'lucide-react'
+import { X, CheckCircle, AlertCircle, Loader2 } from 'lucide-react'
 import { useRealTimeValidation } from '@/hooks/useRealTimeValidation'
 import { cn } from '@/lib/utils'
+import EmployeeSearchInput from './EmployeeSearchInput'
 
 interface EmployeeFormProps {
   employee?: Employee | null
@@ -20,15 +21,24 @@ const currencies = ['USD', 'EUR', 'RUB', 'GBP']
 
 const offices = [
   'New York Office',
-  'Los Angeles Office',
+  'Los Angeles Office', 
   'London Office',
   'Moscow Office',
   'Remote',
 ]
 
+const contractDurations = [
+  '1 year',
+  '2 years',
+  '3 years',
+  '5 years',
+  'Permanent',
+  'Temporary',
+  'Project-based'
+]
+
 export const EmployeeForm = ({ employee, onSubmit, onCancel }: EmployeeFormProps) => {
   const [legalEntities, setLegalEntities] = useState<LegalEntity[]>([])
-  const [employees, setEmployees] = useState<{_id: string, name: string, email: string}[]>([])
   const [formData, setFormData] = useState({
     name: '',
     surname: '',
@@ -38,10 +48,13 @@ export const EmployeeForm = ({ employee, onSubmit, onCancel }: EmployeeFormProps
     currency: 'USD',
     office: '',
     legalEntity: '',
-    role: '',
+    position: '',
     department: '',
-    supervisor: 'none',
-    hiringEmployee: 'none'
+    supervisor: undefined as string | undefined,
+    hiringManager: undefined as string | undefined,
+    hireDate: '',
+    contractDuration: '',
+    contractEndDate: ''
   })
 
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -61,28 +74,12 @@ export const EmployeeForm = ({ employee, onSubmit, onCancel }: EmployeeFormProps
 
   useEffect(() => {
     fetchLegalEntities()
-    fetchEmployees()
-    
-    // Listen for stats update events to refresh data
-    const handleStatsUpdate = () => {
-      fetchLegalEntities()
-      fetchEmployees()
-    }
-    
-    if (typeof window !== 'undefined') {
-      window.addEventListener('statsUpdated', handleStatsUpdate)
-    }
-    
-    return () => {
-      if (typeof window !== 'undefined') {
-        window.removeEventListener('statsUpdated', handleStatsUpdate)
-      }
-    }
   }, [])
 
+  // Initialize form data when employee prop changes
   useEffect(() => {
     if (employee) {
-      const newFormData = {
+      setFormData({
         name: employee.name || '',
         surname: employee.surname || '',
         email: employee.email || '',
@@ -91,14 +88,16 @@ export const EmployeeForm = ({ employee, onSubmit, onCancel }: EmployeeFormProps
         currency: employee.currency || 'USD',
         office: employee.office || '',
         legalEntity: employee.legalEntity || '',
-        role: employee.role || '',
+        position: employee.position || '',
         department: employee.department || '',
-        supervisor: employee.supervisor || 'none',
-        hiringEmployee: employee.hiringEmployee || 'none',
-      }
-      setFormData(newFormData)
+        supervisor: employee.supervisor,
+        hiringManager: employee.hiringManager,
+        hireDate: employee.hireDate ? new Date(employee.hireDate).toISOString().split('T')[0] : '',
+        contractDuration: employee.contractDuration || '',
+        contractEndDate: employee.contractEndDate ? new Date(employee.contractEndDate).toISOString().split('T')[0] : ''
+      })
     } else {
-      // Reset form when creating new employee
+      // Reset form for new employee
       setFormData({
         name: '',
         surname: '',
@@ -108,13 +107,18 @@ export const EmployeeForm = ({ employee, onSubmit, onCancel }: EmployeeFormProps
         currency: 'USD',
         office: '',
         legalEntity: '',
-        role: '',
+        position: '',
         department: '',
-        supervisor: 'none',
-        hiringEmployee: 'none'
+        supervisor: undefined,
+        hiringManager: undefined,
+        hireDate: '',
+        contractDuration: '',
+        contractEndDate: ''
       })
     }
-  }, [employee])
+    // Clear validation when employee changes
+    clearValidation()
+  }, [employee, clearValidation])
 
   const fetchLegalEntities = async () => {
     try {
@@ -128,55 +132,52 @@ export const EmployeeForm = ({ employee, onSubmit, onCancel }: EmployeeFormProps
     }
   }
 
-  const fetchEmployees = async () => {
-    try {
-      const response = await fetch('/api/employees/list')
-      if (response.ok) {
-        const data = await response.json()
-        // Filter out current employee if editing
-        const filteredEmployees = employee 
-          ? data.filter((emp: any) => emp._id !== employee._id)
-          : data
-        setEmployees(filteredEmployees)
-      }
-    } catch (error) {
-      console.error('Error fetching employees:', error)
+  const handleInputChange = (field: string, value: string) => {
+    setFormData(prev => ({ ...prev, [field]: value }))
+    
+    // Clear field-specific error
+    if (errors[field]) {
+      setErrors(prev => {
+        const newErrors = { ...prev }
+        delete newErrors[field]
+        return newErrors
+      })
+    }
+
+    // Real-time validation for email and phone
+    if (field === 'email' && value) {
+      checkDuplicate('email', value)
+    } else if (field === 'phone' && value) {
+      checkDuplicate('phone', value)
     }
   }
 
-  const validateForm = () => {
+  const validateForm = (): boolean => {
     const newErrors: Record<string, string> = {}
 
-    if (!formData.name.trim()) {
-      newErrors.name = 'First name is required'
+    if (!formData.name.trim()) newErrors.name = 'Name is required'
+    if (!formData.surname.trim()) newErrors.surname = 'Surname is required'
+    if (!formData.email.trim()) newErrors.email = 'Email is required'
+    if (!formData.phone.trim()) newErrors.phone = 'Phone is required'
+    if (!formData.salary.trim()) newErrors.salary = 'Salary is required'
+    if (!formData.office.trim()) newErrors.office = 'Office is required'
+    if (!formData.legalEntity.trim()) newErrors.legalEntity = 'Legal entity is required'
+
+    // Validate salary is a number
+    if (formData.salary && isNaN(Number(formData.salary))) {
+      newErrors.salary = 'Salary must be a valid number'
     }
 
-    if (!formData.surname.trim()) {
-      newErrors.surname = 'Last name is required'
+    // Validate email format
+    if (formData.email && !/\S+@\S+\.\S+/.test(formData.email)) {
+      newErrors.email = 'Email format is invalid'
     }
 
-    if (!formData.email.trim()) {
-      newErrors.email = 'Email is required'
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
-      newErrors.email = 'Invalid email format'
-    }
-
-    if (!formData.phone.trim()) {
-      newErrors.phone = 'Phone is required'
-    }
-
-    if (!formData.salary.trim()) {
-      newErrors.salary = 'Salary is required'
-    } else if (isNaN(Number(formData.salary)) || Number(formData.salary) < 0) {
-      newErrors.salary = 'Salary must be a positive number'
-    }
-
-    if (!formData.office.trim()) {
-      newErrors.office = 'Office is required'
-    }
-
-    if (!formData.legalEntity.trim()) {
-      newErrors.legalEntity = 'Legal entity is required'
+    // Validate contract end date is after hire date
+    if (formData.hireDate && formData.contractEndDate) {
+      if (new Date(formData.contractEndDate) <= new Date(formData.hireDate)) {
+        newErrors.contractEndDate = 'Contract end date must be after hire date'
+      }
     }
 
     setErrors(newErrors)
@@ -185,389 +186,367 @@ export const EmployeeForm = ({ employee, onSubmit, onCancel }: EmployeeFormProps
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-
-    // Check if real-time validation is still in progress
-    if (isAnyChecking()) {
+    
+    if (!validateForm() || hasAnyErrors() || isAnyChecking()) {
       return
     }
 
-    // Check if there are any duplicate errors
-    if (hasAnyErrors()) {
-      return
-    }
-
-    if (!validateForm()) {
-      return
-    }
-
-    onSubmit({
+    const employeeData: Omit<Employee, '_id'> = {
       name: formData.name.trim(),
       surname: formData.surname.trim(),
       email: formData.email.trim().toLowerCase(),
       phone: formData.phone.trim(),
       salary: Number(formData.salary),
       currency: formData.currency,
-      office: formData.office.trim(),
-      legalEntity: formData.legalEntity.trim(),
-      role: formData.role.trim() || undefined,
+      office: formData.office,
+      legalEntity: formData.legalEntity,
+      position: formData.position.trim() || undefined,
       department: formData.department.trim() || undefined,
-      supervisor: formData.supervisor === 'none' ? undefined : formData.supervisor || undefined,
-      hiringEmployee: formData.hiringEmployee === 'none' ? undefined : formData.hiringEmployee || undefined,
-    })
-  }
-
-  const handleInputChange = (field: string, value: string) => {
-    setFormData(prev => ({ ...prev, [field]: value }))
-    if (errors[field]) {
-      setErrors(prev => ({ ...prev, [field]: '' }))
+      supervisor: formData.supervisor,
+      hiringManager: formData.hiringManager,
+      hireDate: formData.hireDate ? new Date(formData.hireDate) : undefined,
+      contractDuration: formData.contractDuration || undefined,
+      contractEndDate: formData.contractEndDate ? new Date(formData.contractEndDate) : undefined,
     }
 
-    // Trigger real-time validation for email and phone
-    if (field === 'email' || field === 'phone') {
-      if (value.trim()) {
-        checkDuplicate(field, value.trim())
-      } else {
-        clearValidation(field)
-      }
-    }
+    onSubmit(employeeData)
   }
 
   const getValidationIcon = (field: string) => {
     const status = validationStatus[field]
     if (!status) return null
 
-    if (status.isChecking) {
-      return <Loader2 className="h-4 w-4 animate-spin text-blue-500" />
+    switch (status.status) {
+      case 'checking':
+        return <Loader2 className="h-4 w-4 animate-spin text-blue-500" />
+      case 'valid':
+        return <CheckCircle className="h-4 w-4 text-green-500" />
+      case 'invalid':
+        return <AlertCircle className="h-4 w-4 text-red-500" />
+      default:
+        return null
     }
-
-    if (status.hasError) {
-      return <AlertCircle className="h-4 w-4 text-red-500" />
-    }
-
-    if (formData[field as keyof typeof formData] && !status.hasError) {
-      return <CheckCircle className="h-4 w-4 text-green-500" />
-    }
-
-    return null
   }
 
   const getValidationMessage = (field: string) => {
     const status = validationStatus[field]
     if (!status) return null
 
-    if (status.isChecking) {
-      return <p className="text-xs text-blue-500 mt-1">Checking availability...</p>
+    switch (status.status) {
+      case 'checking':
+        return <span className="text-blue-600">Checking availability...</span>
+      case 'valid':
+        return <span className="text-green-600">✓ Available</span>
+      case 'invalid':
+        return <span className="text-red-600">{status.message}</span>
+      default:
+        return null
     }
-
-    if (status.hasError && status.errorMessage) {
-      return <p className="text-xs text-red-500 mt-1">{status.errorMessage}</p>
-    }
-
-    if (formData[field as keyof typeof formData] && !status.hasError && !status.isChecking) {
-      return <p className="text-xs text-green-500 mt-1">Available ✓</p>
-    }
-
-    return null
   }
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-      <Card className="w-full max-w-md bg-white" key={employee?._id || 'new'}>
+      <Card className="w-full max-w-4xl max-h-[90vh] overflow-y-auto bg-white">
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
-            <CardTitle>
-              {employee ? 'Edit Employee' : 'Add Employee'}
-            </CardTitle>
+            <CardTitle>{employee ? 'Edit Employee' : 'Add New Employee'}</CardTitle>
             <CardDescription>
-              Fill in all required fields
+              {employee ? 'Update employee information' : 'Fill in the employee details'}
             </CardDescription>
           </div>
           <Button variant="ghost" size="sm" onClick={onCancel}>
             <X className="h-4 w-4" />
           </Button>
         </CardHeader>
-
+        
         <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-1">
-                  First Name *
-                </label>
-                <Input
-                  id="name"
-                  type="text"
-                  value={formData.name}
-                  onChange={(e) => handleInputChange('name', e.target.value)}
-                  className={errors.name ? 'border-red-500' : ''}
-                  placeholder="First Name"
-                />
-                {errors.name && <p className="text-xs text-red-500 mt-1">{errors.name}</p>}
-              </div>
-
-              <div>
-                <label htmlFor="surname" className="block text-sm font-medium text-gray-700 mb-1">
-                  Last Name *
-                </label>
-                <Input
-                  id="surname"
-                  type="text"
-                  value={formData.surname}
-                  onChange={(e) => handleInputChange('surname', e.target.value)}
-                  className={errors.surname ? 'border-red-500' : ''}
-                  placeholder="Last Name"
-                />
-                {errors.surname && <p className="text-xs text-red-500 mt-1">{errors.surname}</p>}
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
-                Email *
-              </label>
-              <div className="relative">
-                <Input
-                  id="email"
-                  type="email"
-                  value={formData.email}
-                  onChange={(e) => handleInputChange('email', e.target.value)}
-                  className={cn(
-                    errors.email ? 'border-red-500' : '',
-                    validationStatus.email?.hasError ? 'border-red-500' : '',
-                    validationStatus.email && !validationStatus.email.hasError && formData.email ? 'border-green-500' : '',
-                    'pr-10'
+          <form onSubmit={handleSubmit} className="space-y-6">
+            {/* Basic Information */}
+            <div className="space-y-4">
+              <h3 className="text-lg font-medium text-gray-900">Basic Information</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Name *
+                  </label>
+                  <Input
+                    value={formData.name}
+                    onChange={(e) => handleInputChange('name', e.target.value)}
+                    className={cn(errors.name && "border-red-500")}
+                  />
+                  {errors.name && (
+                    <p className="mt-1 text-sm text-red-600">{errors.name}</p>
                   )}
-                  placeholder="email@example.com"
-                />
-                <div className="absolute inset-y-0 right-0 flex items-center pr-3">
-                  {getValidationIcon('email')}
                 </div>
-              </div>
-              {errors.email && <p className="text-xs text-red-500 mt-1">{errors.email}</p>}
-              {getValidationMessage('email')}
-            </div>
 
-            <div>
-              <label htmlFor="phone" className="block text-sm font-medium text-gray-700 mb-1">
-                Phone *
-              </label>
-              <div className="relative">
-                <Input
-                  id="phone"
-                  type="tel"
-                  value={formData.phone}
-                  onChange={(e) => handleInputChange('phone', e.target.value)}
-                  className={cn(
-                    errors.phone ? 'border-red-500' : '',
-                    validationStatus.phone?.hasError ? 'border-red-500' : '',
-                    validationStatus.phone && !validationStatus.phone.hasError && formData.phone ? 'border-green-500' : '',
-                    'pr-10'
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Surname *
+                  </label>
+                  <Input
+                    value={formData.surname}
+                    onChange={(e) => handleInputChange('surname', e.target.value)}
+                    className={cn(errors.surname && "border-red-500")}
+                  />
+                  {errors.surname && (
+                    <p className="mt-1 text-sm text-red-600">{errors.surname}</p>
                   )}
-                  placeholder="+1 (555) 123-4567"
-                />
-                <div className="absolute inset-y-0 right-0 flex items-center pr-3">
-                  {getValidationIcon('phone')}
                 </div>
-              </div>
-              {errors.phone && <p className="text-xs text-red-500 mt-1">{errors.phone}</p>}
-              {getValidationMessage('phone')}
-            </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label htmlFor="salary" className="block text-sm font-medium text-gray-700 mb-1">
-                  Salary *
-                </label>
-                <Input
-                  id="salary"
-                  type="number"
-                  value={formData.salary}
-                  onChange={(e) => handleInputChange('salary', e.target.value)}
-                  className={errors.salary ? 'border-red-500' : ''}
-                  placeholder="50000"
-                  min="0"
-                />
-                {errors.salary && <p className="text-xs text-red-500 mt-1">{errors.salary}</p>}
-              </div>
-
-              <div>
-                <label htmlFor="currency" className="block text-sm font-medium text-gray-700 mb-1">
-                  Currency *
-                </label>
-                <Select 
-                  key={`currency-${employee?._id || 'new'}-${formData.currency}`}
-                  value={formData.currency || 'USD'} 
-                  onValueChange={(value) => handleInputChange('currency', value)}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select currency" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {currencies.map((currency) => (
-                      <SelectItem key={currency} value={currency}>
-                        {currency}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="office" className="block text-sm font-medium text-gray-700 mb-1">
-                Office *
-              </label>
-                                            <Select 
-                key={`office-${employee?._id || 'new'}-${formData.office}`}
-                value={formData.office || ''} 
-                onValueChange={(value) => handleInputChange('office', value)}
-              >
-                <SelectTrigger className={errors.office ? 'border-red-500' : ''}>
-                  <SelectValue placeholder="Select office" />
-                </SelectTrigger>
-                  <SelectContent>
-                    {offices.map((office) => (
-                      <SelectItem key={office} value={office}>
-                        {office}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              {errors.office && <p className="text-xs text-red-500 mt-1">{errors.office}</p>}
-            </div>
-
-            <div>
-              <label htmlFor="legalEntity" className="block text-sm font-medium text-gray-700 mb-1">
-                Legal Entity *
-              </label>
-              <Select 
-                key={`legalEntity-${employee?._id || 'new'}-${formData.legalEntity}`}
-                value={formData.legalEntity || ''} 
-                onValueChange={(value) => handleInputChange('legalEntity', value)}
-              >
-                <SelectTrigger className={errors.legalEntity ? 'border-red-500' : ''}>
-                  <SelectValue placeholder="Select legal entity" />
-                </SelectTrigger>
-                <SelectContent>
-                  {legalEntities.map((entity) => (
-                    <SelectItem key={entity._id} value={entity.name}>
-                      {entity.name}
-                    </SelectItem>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Email *
+                  </label>
+                  <div className="relative">
+                    <Input
+                      type="email"
+                      value={formData.email}
+                      onChange={(e) => handleInputChange('email', e.target.value)}
+                      className={cn(
+                        validationStatus.email?.status === 'invalid' && "border-red-500",
+                        validationStatus.email?.status === 'valid' && "border-green-500",
+                        errors.email && "border-red-500"
+                      )}
+                    />
+                    <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
+                      {getValidationIcon('email')}
+                    </div>
+                  </div>
+                  {getValidationMessage('email') || (errors.email && (
+                    <p className="mt-1 text-sm text-red-600">{errors.email}</p>
                   ))}
-                </SelectContent>
-              </Select>
-              {errors.legalEntity && <p className="text-xs text-red-500 mt-1">{errors.legalEntity}</p>}
-            </div>
+                </div>
 
-            {/* Management Section */}
-            <div className="col-span-2">
-              <div className="bg-gray-50 p-4 rounded-lg border">
-                <h3 className="text-md font-semibold text-gray-800 mb-4 flex items-center">
-                  <UserCheck className="h-4 w-4 mr-2" />
-                  Management & Role Information
-                </h3>
-                
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {/* Role */}
-                  <div>
-                    <label htmlFor="role" className="block text-sm font-medium text-gray-700 mb-1">
-                      Role
-                    </label>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Phone *
+                  </label>
+                  <div className="relative">
                     <Input
-                      id="role"
-                      name="role"
-                      type="text"
-                      placeholder="e.g. Software Engineer, Manager"
-                      value={formData.role}
-                      onChange={(e) => handleInputChange('role', e.target.value)}
+                      value={formData.phone}
+                      onChange={(e) => handleInputChange('phone', e.target.value)}
+                      className={cn(
+                        validationStatus.phone?.status === 'invalid' && "border-red-500",
+                        validationStatus.phone?.status === 'valid' && "border-green-500",
+                        errors.phone && "border-red-500"
+                      )}
                     />
+                    <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
+                      {getValidationIcon('phone')}
+                    </div>
                   </div>
-
-                  {/* Department */}
-                  <div>
-                    <label htmlFor="department" className="block text-sm font-medium text-gray-700 mb-1">
-                      Department
-                    </label>
-                    <Input
-                      id="department"
-                      name="department"
-                      type="text"
-                      placeholder="e.g. Engineering, Marketing"
-                      value={formData.department}
-                      onChange={(e) => handleInputChange('department', e.target.value)}
-                    />
-                  </div>
-
-                  {/* Supervisor */}
-                  <div>
-                    <label htmlFor="supervisor" className="block text-sm font-medium text-gray-700 mb-1">
-                      Supervisor
-                    </label>
-                    <Select 
-                      value={formData.supervisor || ''} 
-                      onValueChange={(value) => handleInputChange('supervisor', value)}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select supervisor" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">No supervisor</SelectItem>
-                        {employees.map((emp) => (
-                          <SelectItem key={emp._id} value={emp._id}>
-                            {emp.name} ({emp.email})
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  {/* Hiring Employee */}
-                  <div>
-                    <label htmlFor="hiringEmployee" className="block text-sm font-medium text-gray-700 mb-1">
-                      Hiring Employee
-                    </label>
-                    <Select 
-                      value={formData.hiringEmployee || ''} 
-                      onValueChange={(value) => handleInputChange('hiringEmployee', value)}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select hiring employee" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">Not specified</SelectItem>
-                        {employees.map((emp) => (
-                          <SelectItem key={emp._id} value={emp._id}>
-                            {emp.name} ({emp.email})
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
+                  {getValidationMessage('phone') || (errors.phone && (
+                    <p className="mt-1 text-sm text-red-600">{errors.phone}</p>
+                  ))}
                 </div>
               </div>
             </div>
 
-            <div className="flex space-x-2 pt-4">
-              <Button 
-                type="submit" 
-                className="flex-1"
-                disabled={isAnyChecking() || hasAnyErrors()}
-              >
-                {isAnyChecking() && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-                {employee ? 'Save' : 'Add'}
-              </Button>
-              <Button type="button" variant="outline" onClick={onCancel} className="flex-1">
+            {/* Employment Information */}
+            <div className="space-y-4">
+              <h3 className="text-lg font-medium text-gray-900">Employment Information</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Position
+                  </label>
+                  <Input
+                    value={formData.position}
+                    onChange={(e) => handleInputChange('position', e.target.value)}
+                    placeholder="e.g. Software Developer"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Department
+                  </label>
+                  <Input
+                    value={formData.department}
+                    onChange={(e) => handleInputChange('department', e.target.value)}
+                    placeholder="e.g. Engineering"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Hire Date
+                  </label>
+                  <Input
+                    type="date"
+                    value={formData.hireDate}
+                    onChange={(e) => handleInputChange('hireDate', e.target.value)}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Contract Duration
+                  </label>
+                  <Select
+                    value={formData.contractDuration}
+                    onValueChange={(value) => handleInputChange('contractDuration', value)}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select duration" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {contractDurations.map((duration) => (
+                        <SelectItem key={duration} value={duration}>
+                          {duration}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Contract End Date
+                  </label>
+                  <Input
+                    type="date"
+                    value={formData.contractEndDate}
+                    onChange={(e) => handleInputChange('contractEndDate', e.target.value)}
+                    className={cn(errors.contractEndDate && "border-red-500")}
+                  />
+                  {errors.contractEndDate && (
+                    <p className="mt-1 text-sm text-red-600">{errors.contractEndDate}</p>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Management Information */}
+            <div className="space-y-4">
+              <h3 className="text-lg font-medium text-gray-900">Management & Reporting</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Supervisor
+                  </label>
+                  <EmployeeSearchInput
+                    value={formData.supervisor}
+                    onChange={(id, name) => handleInputChange('supervisor', id)}
+                    placeholder="Search for supervisor..."
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Hiring Manager
+                  </label>
+                  <EmployeeSearchInput
+                    value={formData.hiringManager}
+                    onChange={(id, name) => handleInputChange('hiringManager', id)}
+                    placeholder="Search for hiring manager..."
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Compensation & Location */}
+            <div className="space-y-4">
+              <h3 className="text-lg font-medium text-gray-900">Compensation & Location</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Salary *
+                  </label>
+                  <Input
+                    type="number"
+                    value={formData.salary}
+                    onChange={(e) => handleInputChange('salary', e.target.value)}
+                    className={cn(errors.salary && "border-red-500")}
+                  />
+                  {errors.salary && (
+                    <p className="mt-1 text-sm text-red-600">{errors.salary}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Currency *
+                  </label>
+                  <Select
+                    value={formData.currency}
+                    onValueChange={(value) => handleInputChange('currency', value)}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {currencies.map((currency) => (
+                        <SelectItem key={currency} value={currency}>
+                          {currency}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Office *
+                  </label>
+                  <Select
+                    value={formData.office}
+                    onValueChange={(value) => handleInputChange('office', value)}
+                  >
+                    <SelectTrigger className={cn(errors.office && "border-red-500")}>
+                      <SelectValue placeholder="Select office" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {offices.map((office) => (
+                        <SelectItem key={office} value={office}>
+                          {office}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {errors.office && (
+                    <p className="mt-1 text-sm text-red-600">{errors.office}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Legal Entity *
+                  </label>
+                  <Select
+                    value={formData.legalEntity}
+                    onValueChange={(value) => handleInputChange('legalEntity', value)}
+                  >
+                    <SelectTrigger className={cn(errors.legalEntity && "border-red-500")}>
+                      <SelectValue placeholder="Select legal entity" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {legalEntities.map((entity) => (
+                        <SelectItem key={entity._id} value={entity.name}>
+                          {entity.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {errors.legalEntity && (
+                    <p className="mt-1 text-sm text-red-600">{errors.legalEntity}</p>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Form Actions */}
+            <div className="flex justify-end space-x-3 pt-6 border-t">
+              <Button type="button" variant="outline" onClick={onCancel}>
                 Cancel
               </Button>
+              <Button 
+                type="submit"
+                disabled={hasAnyErrors() || isAnyChecking()}
+              >
+                {employee ? 'Update Employee' : 'Create Employee'}
+              </Button>
             </div>
-            
-            {hasAnyErrors() && (
-              <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-md">
-                <p className="text-sm text-red-600">
-                  Please fix the duplicate entries before saving.
-                </p>
-              </div>
-            )}
           </form>
         </CardContent>
       </Card>

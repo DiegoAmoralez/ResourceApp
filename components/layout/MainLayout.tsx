@@ -3,6 +3,7 @@
 import { ReactNode } from 'react'
 import { Sidebar } from './Sidebar'
 import { Header } from './Header'
+import Footer from './Footer'
 import { UserRole } from '@/types'
 import { useNotifications } from '@/contexts/NotificationContext'
 import { NotificationContainer } from '@/components/ui/notification'
@@ -24,6 +25,7 @@ export const MainLayout = ({ children, userRole, userName }: MainLayoutProps) =>
         <main className="flex-1 overflow-auto p-6">
           {children}
         </main>
+        <Footer />
       </div>
       <NotificationContainer 
         notifications={notifications} 

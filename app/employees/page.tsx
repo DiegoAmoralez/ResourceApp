@@ -24,6 +24,25 @@ export default function EmployeesPage() {
     fetchEmployees()
   }, [])
 
+  // Listen for global search events
+  useEffect(() => {
+    const handleOpenEntityDetail = (event: CustomEvent) => {
+      const { type, id } = event.detail;
+      if (type === 'employee') {
+        const employee = employees.find(emp => emp._id === id);
+        if (employee) {
+          setSelectedEmployee(employee);
+          setIsDetailModalOpen(true);
+        }
+      }
+    };
+
+    window.addEventListener('openEntityDetail', handleOpenEntityDetail as EventListener);
+    return () => {
+      window.removeEventListener('openEntityDetail', handleOpenEntityDetail as EventListener);
+    };
+  }, [employees])
+
   const fetchEmployees = async () => {
     try {
       setLoading(true)
@@ -203,8 +222,8 @@ export default function EmployeesPage() {
                       <TableCell className="font-medium">
                         <div>
                           <div>{employee.name} {employee.surname}</div>
-                          {employee.role && (
-                            <div className="text-sm text-gray-500 italic">{employee.role}</div>
+                          {employee.position && (
+                            <div className="text-sm text-gray-500 italic">{employee.position}</div>
                           )}
                         </div>
                       </TableCell>

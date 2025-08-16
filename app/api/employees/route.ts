@@ -22,12 +22,15 @@ export async function POST(request: NextRequest) {
     await dbConnect()
     const body = await request.json()
     
-    const { name, surname, email, phone, salary, currency, office, legalEntity, role, department, supervisor, hiringEmployee } = body
+    const { 
+      name, surname, email, phone, salary, currency, office, legalEntity, 
+      position, department, supervisor, hiringManager, hireDate, contractDuration, contractEndDate 
+    } = body
 
     // Validation
     if (!name || !surname || !email || !phone || !salary || !currency || !office || !legalEntity) {
       return NextResponse.json(
-        { error: 'All fields are required' },
+        { error: 'All required fields must be provided' },
         { status: 400 }
       )
     }
@@ -50,10 +53,13 @@ export async function POST(request: NextRequest) {
       currency,
       office,
       legalEntity,
-      role,
+      position,
       department,
-      supervisor: supervisor && supervisor !== 'none' ? supervisor : undefined,
-      hiringEmployee: hiringEmployee && hiringEmployee !== 'none' ? hiringEmployee : undefined,
+      supervisor: supervisor || undefined,
+      hiringManager: hiringManager || undefined,
+      hireDate: hireDate ? new Date(hireDate) : undefined,
+      contractDuration: contractDuration || undefined,
+      contractEndDate: contractEndDate ? new Date(contractEndDate) : undefined,
     })
 
     await employee.save()

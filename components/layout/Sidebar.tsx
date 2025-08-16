@@ -2,7 +2,9 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { useEffect, useState } from 'react'
 import { cn } from '@/lib/utils'
+import { useSettings } from '@/contexts/SettingsContext'
 import { 
   Users, 
   Briefcase, 
@@ -41,11 +43,37 @@ const navigation = [
 
 export const Sidebar = () => {
   const pathname = usePathname()
+  const { settings, loading } = useSettings()
+  const [appName, setAppName] = useState(settings.app_name)
+
+  // Force update on settings change
+  useEffect(() => {
+    setAppName(settings.app_name)
+  }, [settings.app_name])
+
+  // Listen for custom settings update events
+  useEffect(() => {
+    const handleSettingsUpdate = (event: CustomEvent) => {
+      setAppName(event.detail.app_name)
+    }
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('settingsUpdated', handleSettingsUpdate as EventListener)
+    }
+
+    return () => {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('settingsUpdated', handleSettingsUpdate as EventListener)
+      }
+    }
+  }, [])
 
   return (
     <div className="flex h-full w-64 flex-col bg-gray-900">
       <div className="flex h-16 shrink-0 items-center px-6">
-        <h1 className="text-xl font-bold text-white">Cinema Resources</h1>
+        <h1 className="text-xl font-bold text-white" key={appName}>
+          {loading ? 'Loading...' : appName}
+        </h1>
       </div>
       <nav className="flex flex-1 flex-col px-6 py-4">
         <ul role="list" className="flex flex-1 flex-col gap-y-7">

@@ -9,10 +9,13 @@ export interface IEmployee extends Document {
   currency: string;
   office: string;
   legalEntity: string;
-  role?: string;
+  position?: string; // Renamed from role
   department?: string;
   supervisor?: mongoose.Types.ObjectId;
-  hiringEmployee?: mongoose.Types.ObjectId;
+  hiringManager?: mongoose.Types.ObjectId; // Renamed from hiringEmployee
+  hireDate?: Date; // New field
+  contractDuration?: string; // New field
+  contractEndDate?: Date; // New field
   userId?: mongoose.Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
@@ -57,7 +60,7 @@ const EmployeeSchema: Schema = new Schema(
       type: String,
       required: [true, 'Legal entity is required'],
     },
-    role: {
+    position: {
       type: String,
     },
     department: {
@@ -67,9 +70,18 @@ const EmployeeSchema: Schema = new Schema(
       type: Schema.Types.ObjectId,
       ref: 'Employee',
     },
-    hiringEmployee: {
+    hiringManager: {
       type: Schema.Types.ObjectId,
       ref: 'Employee',
+    },
+    hireDate: {
+      type: Date,
+    },
+    contractDuration: {
+      type: String,
+    },
+    contractEndDate: {
+      type: Date,
     },
     userId: {
       type: Schema.Types.ObjectId,

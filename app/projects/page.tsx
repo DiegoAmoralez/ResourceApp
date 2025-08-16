@@ -26,6 +26,25 @@ export default function ProjectsPage() {
     fetchProjects()
   }, [])
 
+  // Listen for global search events
+  useEffect(() => {
+    const handleOpenEntityDetail = (event: CustomEvent) => {
+      const { type, id } = event.detail;
+      if (type === 'project') {
+        const project = projects.find(proj => proj._id === id);
+        if (project) {
+          setSelectedProject(project);
+          setIsDetailModalOpen(true);
+        }
+      }
+    };
+
+    window.addEventListener('openEntityDetail', handleOpenEntityDetail as EventListener);
+    return () => {
+      window.removeEventListener('openEntityDetail', handleOpenEntityDetail as EventListener);
+    };
+  }, [projects])
+
   const fetchProjects = async () => {
     try {
       setLoading(true)

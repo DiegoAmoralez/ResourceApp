@@ -18,10 +18,13 @@ export interface Employee {
   currency: string;
   office: string;
   legalEntity: string;
-  role?: string;
+  position?: string; // Renamed from role
   department?: string;
   supervisor?: string;
-  hiringEmployee?: string;
+  hiringManager?: string; // Renamed from hiringEmployee
+  hireDate?: Date; // New field
+  contractDuration?: string; // New field
+  contractEndDate?: Date; // New field
   userId?: string;
   createdAt?: Date;
   updatedAt?: Date;
