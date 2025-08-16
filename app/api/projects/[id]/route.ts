@@ -51,7 +51,9 @@ export async function PUT(
       )
     }
 
-    const { name, startDate, description } = await request.json()
+    const { name, startDate, description, status } = await request.json()
+
+    console.log('API received update data:', { name, startDate, description, status })
 
     // Validate required fields
     if (!name || !startDate) {
@@ -70,15 +72,21 @@ export async function PUT(
       )
     }
 
+    const updateData = {
+      name,
+      startDate: new Date(startDate),
+      description,
+      status: status || 'planning',
+    }
+    console.log('Update data:', updateData)
+
     const project = await Project.findByIdAndUpdate(
       params.id,
-      {
-        name,
-        startDate: new Date(startDate),
-        description,
-      },
+      updateData,
       { new: true, runValidators: true }
     )
+    
+    console.log('Project after update:', project?.toObject())
 
     if (!project) {
       return NextResponse.json(
@@ -150,3 +158,4 @@ export async function DELETE(
     )
   }
 }
+

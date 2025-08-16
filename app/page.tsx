@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react'
 import { MainLayout } from '@/components/layout/MainLayout'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Users, Briefcase, Building2, Activity } from 'lucide-react'
-import { useClientOnly } from '@/hooks/useClientOnly'
 
 export default function HomePage() {
   const [stats, setStats] = useState([
@@ -33,61 +32,21 @@ export default function HomePage() {
       description: 'Resource utilization',
     },
   ])
-  const isClient = useClientOnly()
 
   useEffect(() => {
-    if (isClient) {
-      fetchStats()
-    }
+    fetchStats()
     
     // Listen for stats update events
     const handleStatsUpdate = () => {
       fetchStats()
     }
     
-    if (isClient) {
-      window.addEventListener('statsUpdated', handleStatsUpdate)
-    }
+    window.addEventListener('statsUpdated', handleStatsUpdate)
     
     return () => {
-      if (isClient) {
-        window.removeEventListener('statsUpdated', handleStatsUpdate)
-      }
+      window.removeEventListener('statsUpdated', handleStatsUpdate)
     }
-  }, [isClient])
-
-  // Prevent hydration mismatch
-  if (!isClient) {
-    return (
-      <MainLayout userRole="admin" userName="Administrator">
-        <div className="space-y-6">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
-            <p className="mt-2 text-gray-600">
-              Welcome to the company resource management system
-            </p>
-          </div>
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, index) => (
-              <Card key={index} className="bg-white">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium text-gray-600">
-                    Loading...
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold text-gray-900">-</div>
-                  <CardDescription className="text-xs text-gray-500">
-                    Loading data...
-                  </CardDescription>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </div>
-      </MainLayout>
-    )
-  }
+  }, [])
 
   const fetchStats = async () => {
     try {

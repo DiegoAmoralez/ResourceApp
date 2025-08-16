@@ -1,11 +1,11 @@
 'use client'
 
-import React, { createContext, useContext, useState, useCallback } from 'react'
+import React, { createContext, useContext, useState, ReactNode } from 'react'
 import { Notification, NotificationType } from '@/types'
 
 interface NotificationContextType {
   notifications: Notification[]
-  addNotification: (type: NotificationType, title: string, message?: string, duration?: number) => void
+  addNotification: (message: string, type: NotificationType) => void
   removeNotification: (id: string) => void
 }
 
@@ -20,49 +20,32 @@ export const useNotifications = () => {
 }
 
 interface NotificationProviderProps {
-  children: React.ReactNode
+  children: ReactNode
 }
 
-export const NotificationProvider = ({ children }: NotificationProviderProps) => {
+export const NotificationProvider: React.FC<NotificationProviderProps> = ({ children }) => {
   const [notifications, setNotifications] = useState<Notification[]>([])
 
-  const addNotification = useCallback((
-    type: NotificationType,
-    title: string,
-    message?: string,
-    duration: number = 5000
-  ) => {
-    const id = Date.now().toString() + Math.random().toString(36).substr(2, 9)
+  const addNotification = (message: string, type: NotificationType) => {
+    const id = Date.now().toString()
+    const newNotification: Notification = { id, message, type }
     
-    const notification: Notification = {
-      id,
-      type,
-      title,
-      message,
-      duration,
-    }
-
-    setNotifications(prev => [...prev, notification])
-
-    // Auto remove after duration
+    setNotifications(prev => [...prev, newNotification])
+    
+    // Auto remove after 5 seconds
     setTimeout(() => {
       removeNotification(id)
-    }, duration)
-  }, [])
+    }, 5000)
+  }
 
-  const removeNotification = useCallback((id: string) => {
+  const removeNotification = (id: string) => {
     setNotifications(prev => prev.filter(notification => notification.id !== id))
-  }, [])
-
-  const value = {
-    notifications,
-    addNotification,
-    removeNotification,
   }
 
   return (
-    <NotificationContext.Provider value={value}>
+    <NotificationContext.Provider value={{ notifications, addNotification, removeNotification }}>
       {children}
     </NotificationContext.Provider>
   )
 }
+

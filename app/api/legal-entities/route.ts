@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import dbConnect from '@/lib/mongodb'
 import LegalEntity from '@/models/LegalEntity'
-import { createAuditEntry } from '@/lib/audit'
 
 export async function GET() {
   try {
@@ -57,16 +56,6 @@ export async function POST(request: NextRequest) {
     })
 
     await legalEntity.save()
-
-    // Create audit entry
-    await createAuditEntry({
-      entityType: 'legalEntity',
-      entityId: legalEntity._id.toString(),
-      action: 'create',
-      newData: legalEntity.toObject(),
-      userName: 'Administrator', // TODO: Get from session
-      ipAddress: request.headers.get('x-forwarded-for') || 'unknown'
-    })
 
     return NextResponse.json(legalEntity, { status: 201 })
   } catch (error) {

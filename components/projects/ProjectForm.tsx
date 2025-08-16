@@ -1,11 +1,12 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Project } from '@/types'
+import { Project, ProjectStatus } from '@/types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { X, Calendar, FileText, Edit } from 'lucide-react'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { X, Calendar, FileText, Edit, Target } from 'lucide-react'
 
 interface ProjectFormProps {
   project?: Project | null
@@ -18,14 +19,25 @@ export const ProjectForm = ({ project, onSubmit, onCancel }: ProjectFormProps) =
     name: '',
     startDate: '',
     description: '',
+    status: 'planning' as ProjectStatus,
   })
 
   useEffect(() => {
     if (project) {
+      console.log('Setting form data for project:', project)
       setFormData({
         name: project.name || '',
         startDate: project.startDate ? new Date(project.startDate).toISOString().split('T')[0] : '',
         description: project.description || '',
+        status: project.status || 'planning',
+      })
+    } else {
+      console.log('Creating new project form')
+      setFormData({
+        name: '',
+        startDate: '',
+        description: '',
+        status: 'planning' as ProjectStatus,
       })
     }
   }, [project])
@@ -38,10 +50,18 @@ export const ProjectForm = ({ project, onSubmit, onCancel }: ProjectFormProps) =
       return
     }
 
+    console.log('Form submission data:', {
+      name: formData.name,
+      startDate: new Date(formData.startDate),
+      description: formData.description,
+      status: formData.status,
+    })
+
     onSubmit({
       name: formData.name,
       startDate: new Date(formData.startDate),
       description: formData.description,
+      status: formData.status,
     })
   }
 
@@ -107,6 +127,33 @@ export const ProjectForm = ({ project, onSubmit, onCancel }: ProjectFormProps) =
               </div>
             </div>
 
+            {/* Status */}
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-gray-700">
+                Status <span className="text-red-500">*</span>
+              </label>
+              <div className="relative">
+                <Target className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400 z-10" />
+                <Select 
+                  key={`status-${project?._id || 'new'}`}
+                  value={formData.status} 
+                  onValueChange={(value: ProjectStatus) => setFormData(prev => ({ ...prev, status: value }))}
+                >
+                  <SelectTrigger className="pl-10">
+                    <SelectValue placeholder="Select status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="planning">Planning</SelectItem>
+                    <SelectItem value="active">Active</SelectItem>
+                    <SelectItem value="paused">Paused</SelectItem>
+                    <SelectItem value="on-hold">On Hold</SelectItem>
+                    <SelectItem value="done">Done</SelectItem>
+                    <SelectItem value="cancelled">Cancelled</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
             {/* Description */}
             <div className="space-y-2">
               <label htmlFor="description" className="text-sm font-medium text-gray-700">
@@ -138,3 +185,4 @@ export const ProjectForm = ({ project, onSubmit, onCancel }: ProjectFormProps) =
     </div>
   )
 }
+

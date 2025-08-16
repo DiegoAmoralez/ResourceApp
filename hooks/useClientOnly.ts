@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState, useEffect } from 'react'
 
 export const useClientOnly = () => {
   const [isClient, setIsClient] = useState(false)
@@ -9,3 +9,4 @@ export const useClientOnly = () => {
 
   return isClient
 }
+

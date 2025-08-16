@@ -27,11 +27,14 @@ export interface Employee {
   updatedAt?: Date;
 }
 
+export type ProjectStatus = 'active' | 'paused' | 'cancelled' | 'done' | 'planning' | 'on-hold';
+
 export interface Project {
   _id?: string;
   name: string;
   startDate: Date;
   description?: string;
+  status: ProjectStatus;
   createdAt?: Date;
   updatedAt?: Date;
 }

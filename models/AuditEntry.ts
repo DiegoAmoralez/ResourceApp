@@ -66,3 +66,5 @@ const AuditEntrySchema: Schema = new Schema(
 AuditEntrySchema.index({ entityType: 1, entityId: 1, timestamp: -1 });
 
 export default mongoose.models.AuditEntry || mongoose.model<IAuditEntry>('AuditEntry', AuditEntrySchema);
+
+

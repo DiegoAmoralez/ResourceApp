@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Project, AuditEntry } from '@/types'
+import { Project, AuditEntry, ProjectStatus } from '@/types'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -14,7 +14,8 @@ import {
   Edit,
   History,
   UserCheck,
-  AlignLeft
+  AlignLeft,
+  Target
 } from 'lucide-react'
 import { formatDistanceToNow, format } from 'date-fns'
 
@@ -47,13 +48,26 @@ const ChangeHistory = ({ auditHistory, loading }: ChangeHistoryProps) => {
     const fieldNames: Record<string, string> = {
       name: 'Project Name',
       startDate: 'Start Date',
-      description: 'Description'
+      description: 'Description',
+      status: 'Status'
     }
     return fieldNames[field] || field
   }
 
-  const formatValue = (value: any) => {
+  const formatValue = (value: any, field?: string) => {
     if (value === null || value === undefined) return 'Not set'
+    if (field === 'status') {
+      // Format status values
+      const statusLabels: Record<string, string> = {
+        'active': 'Active',
+        'planning': 'Planning',
+        'paused': 'Paused',
+        'on-hold': 'On Hold',
+        'done': 'Done',
+        'cancelled': 'Cancelled'
+      }
+      return statusLabels[value] || value
+    }
     if (typeof value === 'string' && value.includes('T')) {
       // Likely a date string
       try {
@@ -114,23 +128,23 @@ const ChangeHistory = ({ auditHistory, loading }: ChangeHistoryProps) => {
                     {change.oldValue !== undefined && change.newValue !== undefined ? (
                       <div className="mt-1">
                         <span className="text-red-600 line-through">
-                          {formatValue(change.oldValue)}
+                          {formatValue(change.oldValue, change.field)}
                         </span>
                         <span className="mx-2">→</span>
                         <span className="text-green-600 font-medium">
-                          {formatValue(change.newValue)}
+                          {formatValue(change.newValue, change.field)}
                         </span>
                       </div>
                     ) : change.newValue !== undefined ? (
                       <div className="mt-1">
                         <span className="text-green-600 font-medium">
-                          {formatValue(change.newValue)}
+                          {formatValue(change.newValue, change.field)}
                         </span>
                       </div>
                     ) : (
                       <div className="mt-1">
                         <span className="text-red-600 line-through">
-                          {formatValue(change.oldValue)}
+                          {formatValue(change.oldValue, change.field)}
                         </span>
                       </div>
                     )}
@@ -171,6 +185,18 @@ export const ProjectDetailModal = ({ project, onClose, onEdit }: ProjectDetailMo
 
   const formatDate = (date: Date | string) => {
     return format(new Date(date), 'MMM d, yyyy')
+  }
+
+  const getStatusLabel = (status: ProjectStatus) => {
+    const labels: Record<ProjectStatus, string> = {
+      'active': 'Active',
+      'planning': 'Planning',
+      'paused': 'Paused',
+      'on-hold': 'On Hold',
+      'done': 'Done',
+      'cancelled': 'Cancelled'
+    }
+    return labels[status] || status
   }
 
   return (
@@ -253,6 +279,20 @@ export const ProjectDetailModal = ({ project, onClose, onEdit }: ProjectDetailMo
                       <div className="flex-1">
                         <p className="text-sm font-medium text-slate-600">Start Date</p>
                         <p className="text-gray-900 font-semibold">{formatDate(project.startDate)}</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="bg-white rounded-lg p-4 border-l-4 border-orange-500">
+                    <div className="flex items-center space-x-3">
+                      <Target className="h-4 w-4 text-orange-500" />
+                      <div className="flex-1">
+                        <p className="text-sm font-medium text-orange-600">Status</p>
+                        <div className="mt-1">
+                          <Badge variant={project.status as any}>
+                            {getStatusLabel(project.status)}
+                          </Badge>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -343,3 +383,4 @@ export const ProjectDetailModal = ({ project, onClose, onEdit }: ProjectDetailMo
     </div>
   )
 }
+

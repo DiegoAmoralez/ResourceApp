@@ -20,7 +20,9 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   try {
     await dbConnect()
-    const { name, startDate, description } = await request.json()
+    const { name, startDate, description, status } = await request.json()
+
+    console.log('API received data:', { name, startDate, description, status })
 
     // Validate required fields
     if (!name || !startDate) {
@@ -34,9 +36,13 @@ export async function POST(request: NextRequest) {
       name,
       startDate: new Date(startDate),
       description,
+      status: status || 'planning',
     })
 
+    console.log('Project before save:', project.toObject())
+    console.log('Project schema paths:', Object.keys(Project.schema.paths))
     await project.save()
+    console.log('Project after save:', project.toObject())
 
     // Create audit entry
     await createAuditEntry({
@@ -57,3 +63,4 @@ export async function POST(request: NextRequest) {
     )
   }
 }
+

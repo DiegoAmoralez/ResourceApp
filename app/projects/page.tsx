@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Plus, Edit, Trash2, Calendar, FileText } from 'lucide-react'
-import { Project } from '@/types'
+import { Project, ProjectStatus } from '@/types'
+import { Badge } from '@/components/ui/badge'
 import { ProjectForm } from '@/components/projects/ProjectForm'
 import { ProjectDetailModal } from '@/components/projects/ProjectDetailModal'
 import { useNotifications } from '@/contexts/NotificationContext'
@@ -31,6 +32,7 @@ export default function ProjectsPage() {
       const response = await fetch('/api/projects')
       if (response.ok) {
         const data = await response.json()
+        console.log('Fetched projects:', data)
         setProjects(data)
       }
     } catch (error) {
@@ -97,6 +99,7 @@ export default function ProjectsPage() {
 
   const handleFormSubmit = async (projectData: Omit<Project, '_id' | 'createdAt' | 'updatedAt'>) => {
     try {
+      console.log('Submitting project data:', projectData)
       const url = editingProject
         ? `/api/projects/${editingProject._id}`
         : '/api/projects'
@@ -110,6 +113,8 @@ export default function ProjectsPage() {
         },
         body: JSON.stringify(projectData),
       })
+
+      console.log('API response status:', response.status)
 
       if (response.ok) {
         setIsFormOpen(false)
@@ -148,6 +153,18 @@ export default function ProjectsPage() {
 
   const formatDate = (dateString: string) => {
     return format(new Date(dateString), 'MMM dd, yyyy')
+  }
+
+  const getStatusLabel = (status: ProjectStatus) => {
+    const labels: Record<ProjectStatus, string> = {
+      'active': 'Active',
+      'planning': 'Planning',
+      'paused': 'Paused',
+      'on-hold': 'On Hold',
+      'done': 'Done',
+      'cancelled': 'Cancelled'
+    }
+    return labels[status] || status
   }
 
   return (
@@ -191,6 +208,7 @@ export default function ProjectsPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Project Name</TableHead>
+                    <TableHead>Status</TableHead>
                     <TableHead>Start Date</TableHead>
                     <TableHead>Created</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
@@ -205,6 +223,11 @@ export default function ProjectsPage() {
                     >
                       <TableCell className="font-medium">
                         {project.name}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={(project.status || 'planning') as any}>
+                          {getStatusLabel(project.status || 'planning')}
+                        </Badge>
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center space-x-2 text-sm">
